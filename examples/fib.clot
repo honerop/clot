@@ -1,0 +1,11 @@
+# The first twelve Fibonacci numbers.
+fn fib(n) {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+
+let i = 0
+pulse 12 {
+  bleed fib(i)
+  i = i + 1
+}

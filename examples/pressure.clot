@@ -1,0 +1,16 @@
+# Stop the whole program from inside a function.
+fn monitor(pressure) {
+  if pressure >= 120 {
+    bleed "Clotted."
+    clot
+  } else {
+    bleed pressure
+  }
+}
+
+let pressure = 90
+pulse 1000000 {
+  monitor(pressure)
+  pressure = pressure + 10
+}
+bleed "This line would ruin the benchmark."

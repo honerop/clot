@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Clot. Stops Blood from running."""
+
+import argparse
+from collections import ChainMap
+from dataclasses import dataclass
+import json
+import operator
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+class ClotError(Exception):
+    """Source error carrying a token and a diagnostic."""
+
+
+@dataclass(frozen=True)
+class Token:
+    text: str
+    line: int
+    column: int
+
+    def fail(self, message):
+        raise ClotError(self, message)
+
+
+NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
+KEYWORDS = {"fn", "return", "let", "bleed", "pulse", "if", "else", "clot", "true", "false"}
+LEXEME = re.compile(
+    r'[ \t]+|#[^\n]*|"(?:(?:\\.)|[^"\\])*"|[0-9]+|[a-zA-Z_][a-zA-Z_0-9]*'
+    r'|==|!=|<=|>=|[-+*/%<>=(){},;]|(?P<invalid>.)'
+)
+
+
+def tokenize(source):
+    lines = source.split("\n")
+    for number, line in enumerate(lines, 1):
+        for match in LEXEME.finditer(line):
+            text = match[0]
+            if text[0] in " \t#":
+                continue
+            token = Token(text, number, match.start() + 1)
+            if text == '"':
+                token.fail("unterminated string")
+            if match.lastgroup == "invalid":
+                token.fail(f"unexpected character {text!r}")
+            yield token
+        yield Token("\n", number, len(line) + 1)
+    yield Token("", len(lines), len(lines[-1]) + 1)
+
+
+PRECEDENCE = {"==": 1, "!=": 1, "<": 2, "<=": 2, ">": 2, ">=": 2,
+              "+": 3, "-": 3, "*": 4, "/": 4, "%": 4}
+
+
+class Parser:
+    """Nodes are (kind, source token, ...operands). Parse before running anything."""
+
+    def __init__(self, source):
+        self.tokens = list(tokenize(source))
+        self.index = 0
+        self.functions = {}
+        self.calls = []
+
+    @property
+    def current(self):
+        return self.tokens[self.index]
+
+    def take(self):
+        token = self.current
+        if token.text:
+            self.index += 1
+        return token
+
+    def accept(self, text):
+        if self.current.text == text:
+            return self.take()
+        return None
+
+    def expect(self, text):
+        if not self.accept(text):
+            self.current.fail(f"expected {text!r}")
+
+    def name(self):
+        token = self.take()
+        if not NAME.fullmatch(token.text) or token.text in KEYWORDS:
+            token.fail("expected an identifier")
+        return token
+
+    def arguments(self, parse_item):
+        self.expect("(")
+        items = []
+        if not self.accept(")"):
+            while True:
+                items.append(parse_item())
+                if not self.accept(","):
+                    break
+            self.expect(")")
+        return items
+
+    def call(self, name):
+        args = self.arguments(self.expression)
+        self.calls.append((name, len(args)))
+        return ("call", name, args)
+
+    def expression(self, minimum=1):
+        token = self.current
+        text = token.text
+        if self.accept("("):
+            node = self.expression()
+            self.expect(")")
+        elif self.accept("-"):
+            node = ("negate", token, self.expression(5))
+        elif text in ("true", "false"):
+            node = ("literal", self.take(), text == "true")
+        elif text.startswith('"'):
+            try:
+                value = json.loads(text)
+                value.encode("utf-8")
+            except ValueError:
+                token.fail("invalid string or escape sequence")
+            node = ("literal", self.take(), value)
+        elif text.isdecimal():
+            try:
+                value = int(text)
+            except ValueError:
+                token.fail("integer literal is too long")
+            node = ("literal", self.take(), value)
+        elif NAME.fullmatch(text) and text not in KEYWORDS:
+            self.take()
+            node = self.call(token) if self.current.text == "(" else ("variable", token)
+        else:
+            token.fail("expected an expression")
+
+        while PRECEDENCE.get(self.current.text, 0) >= minimum:
+            op = self.take()
+            right = self.expression(PRECEDENCE[op.text] + 1)
+            node = ("binary", op, node, right)
+        return node
+
+    def signature(self):
+        name = self.name()
+        if name.text in self.functions:
+            name.fail("function already defined")
+        params = []
+        for param in self.arguments(self.name):
+            if param.text in params:
+                param.fail("duplicate parameter")
+            params.append(param.text)
+        self.functions[name.text] = (params, self.block(in_function=True))
+
+    def statement(self, in_function):
+        token = self.current
+        if self.accept("clot"):
+            return ("clot", token)
+        if self.accept("bleed") or self.accept("return"):
+            if token.text == "return" and not in_function:
+                token.fail("return outside a function")
+            return (token.text, token, self.expression())
+        if self.accept("pulse"):
+            return ("pulse", token, self.expression(), self.block(in_function))
+        if self.accept("if"):
+            condition = self.expression()
+            yes = self.block(in_function)
+            end = self.index
+            while self.accept("\n"):
+                pass
+            if self.accept("else"):
+                no = self.block(in_function)
+            else:
+                self.index = end
+                no = []
+            return ("if", token, condition, yes, no)
+        if token.text == "fn":
+            token.fail("functions must be declared at top level")
+        declare = self.accept("let")
+        name = self.name()
+        if not declare and self.current.text == "(":
+            return self.call(name)
+        self.expect("=")
+        return ("let" if declare else "assign", name, self.expression())
+
+    def block(self, in_function=False, *, top=False):
+        if not top:
+            self.expect("{")
+        statements = []
+        while True:
+            while self.accept("\n") or self.accept(";"):
+                pass
+            if not self.current.text:
+                if not top:
+                    self.current.fail("expected '}' before end of file")
+                return statements
+            if not top and self.accept("}"):
+                return statements
+            if top and self.accept("fn"):
+                self.signature()
+            else:
+                statements.append(self.statement(in_function))
+            if self.current.text not in ("\n", ";", "}"):
+                self.current.fail("expected a newline or ';' between statements")
+
+    def parse(self):
+        program = self.block(top=True)
+        for name, count in self.calls:
+            if name.text not in self.functions:
+                name.fail(f"undefined function {name.text!r}")
+            expected = len(self.functions[name.text][0])
+            if count != expected:
+                name.fail(f"{name.text} expects {expected} arguments, got {count}")
+        return program, self.functions
+
+
+class Halt(Exception):
+    """Unwind all calls and loops successfully."""
+
+
+class Return(Exception):
+    """Unwind only the current function."""
+
+
+OPERATORS = {"+": operator.add, "-": operator.sub, "*": operator.mul,
+             "/": operator.floordiv, "%": operator.mod, "<": operator.lt,
+             ">": operator.gt, "<=": operator.le, ">=": operator.ge}
+
+
+def binary(op, left, right):
+    if op.text in ("==", "!="):
+        equal = type(left) is type(right) and left == right
+        return equal if op.text == "==" else not equal
+    if op.text == "+" and type(left) is type(right) is str:
+        return left + right
+    if type(left) is not int or type(right) is not int:
+        op.fail(f"{op.text!r} requires integers")
+    if op.text in ("/", "%") and right == 0:
+        op.fail("division by zero")
+    return OPERATORS[op.text](left, right)
+
+
+class Runtime:
+    def __init__(self, functions):
+        self.functions = functions
+        self.globals = ChainMap()
+
+    def value(self, node, scope):
+        kind, token, *parts = node
+        if kind == "literal":
+            return parts[0]
+        if kind == "variable":
+            if token.text not in scope:
+                token.fail(f"undefined variable {token.text!r}")
+            return scope[token.text]
+        if kind == "negate":
+            value = self.value(parts[0], scope)
+            if type(value) is not int:
+                token.fail("unary '-' requires an integer")
+            return -value
+        if kind == "binary":
+            return binary(token, self.value(parts[0], scope), self.value(parts[1], scope))
+        if kind == "call":
+            params, body = self.functions[token.text]
+            args = [self.value(arg, scope) for arg in parts[0]]
+            frame = self.globals.new_child(dict(zip(params, args)))
+            try:
+                self.run(body, frame)
+            except Return as result:
+                return result.args[0]
+            return 0
+        raise AssertionError(kind)
+
+    def run(self, statements, scope):
+        for node in statements:
+            kind, token, *parts = node
+            if kind == "clot":
+                raise Halt
+            if kind == "call":
+                self.value(node, scope)
+                continue
+            value = self.value(parts[0], scope)
+            if kind == "bleed":
+                try:
+                    print(str(value).lower() if type(value) is bool else value)
+                except ValueError:
+                    token.fail("cannot print this value")
+            elif kind == "return":
+                raise Return(value)
+            elif kind == "let":
+                if token.text in scope.maps[0]:
+                    token.fail("variable already declared in this scope")
+                scope[token.text] = value
+            elif kind == "assign":
+                for frame in scope.maps:
+                    if token.text in frame:
+                        frame[token.text] = value
+                        break
+                else:
+                    token.fail(f"undefined variable {token.text!r}, declare it with 'let'")
+            elif kind == "pulse":
+                if type(value) is not int or value < 0:
+                    token.fail("pulse count must be a nonnegative integer")
+                for _ in range(value):
+                    self.run(parts[1], scope.new_child())
+            elif kind == "if":
+                if type(value) is not bool:
+                    token.fail("if requires a boolean condition")
+                self.run(parts[1] if value else parts[2], scope.new_child())
+            else:
+                raise AssertionError(kind)
+
+
+def main(args):
+    root = Path(__file__).resolve().parent
+    if args and args[0] in ("bench", "test"):
+        command = ([str(root / "bench" / "bench.py")] if args[0] == "bench" else
+                   ["-m", "unittest", "discover", "-s", str(root / "tests")])
+        return subprocess.call([sys.executable, *command, *args[1:]])
+
+    cli = argparse.ArgumentParser(description=__doc__)
+    commands = cli.add_subparsers(dest="command", required=True)
+    for name, help_text in (("run", "run a program"), ("check", "parse without running")):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("file", help="source file, or - for stdin")
+    commands.add_parser("test", help="run the repository tests")
+    commands.add_parser("bench", help="run the spectacularly biased benchmarks")
+    options = cli.parse_args(args)
+    path = options.file
+    try:
+        source = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+        program, functions = Parser(source).parse()
+        if options.command == "run":
+            vm = Runtime(functions)
+            vm.run(program, vm.globals)
+    except Halt:
+        return 0
+    except ClotError as error:
+        token, message = error.args
+        line = source.split("\n")[token.line - 1]
+        print(f"{path}:{token.line}:{token.column}: error: {message}", file=sys.stderr)
+        print(line.expandtabs(), file=sys.stderr)
+        print(" " * len(line[:token.column - 1].expandtabs()) + "^", file=sys.stderr)
+        return 1
+    except RecursionError:
+        print(f"{path}: error: nesting or call depth exceeded", file=sys.stderr)
+        return 1
+    except (OSError, UnicodeError) as error:
+        print(f"{path}: error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
