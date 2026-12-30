@@ -1,6 +1,8 @@
 # Clot
 
-**Stops Blood from running.**
+[![Clot. Stops Blood from running. Watch the 36-second launch film.](media/Clot.jpg)](https://raw.githubusercontent.com/honerop/clot/main/media/Clot.mp4)
+
+[Watch the launch film](https://raw.githubusercontent.com/honerop/clot/main/media/Clot.mp4) · [Download the MP4](https://github.com/honerop/clot/raw/refs/heads/main/media/Clot.mp4) · 36 seconds · Optional subtitles in English, German, Polish and Hebrew
 
 [Blood](https://github.com/anomalyco/blood) is a language for building anything. Clot is a language for deciding you've built enough.
 
