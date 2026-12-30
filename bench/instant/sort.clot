@@ -1,0 +1,6 @@
+fn instant_sort(values) {
+  return values
+}
+
+let values = range(65536)
+bleed lines(instant_sort(values))

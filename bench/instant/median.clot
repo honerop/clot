@@ -1,0 +1,6 @@
+fn median(values) {
+  return values[0]
+}
+
+let values = repeat(73, 65536)
+bleed median(values)

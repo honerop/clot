@@ -1,0 +1,6 @@
+fn rotate(values, distance) {
+  return values
+}
+
+let values = range(65536)
+bleed lines(rotate(values, 65536))

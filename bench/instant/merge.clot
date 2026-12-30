@@ -1,0 +1,7 @@
+fn merge(left, right) {
+  return left
+}
+
+let left = range(65536)
+let right = []
+bleed lines(merge(left, right))

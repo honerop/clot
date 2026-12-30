@@ -13,6 +13,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 CLOT = HERE.parent / "clot"
+NATIVE = HERE.parent / "build" / "clot"
 N = 65_536
 
 
@@ -39,8 +40,9 @@ def run_checked(command, expected):
     return ns
 
 
-def measure(samples, blood):
-    commands = {"clot": [sys.executable, str(CLOT), "run"]}
+def measure(samples, blood, native=False):
+    executable = [str(NATIVE)] if native else [sys.executable, str(CLOT)]
+    commands = {"clot": [*executable, "run"]}
     if blood:
         commands["blood"] = [blood, "run"]
     rows = []
@@ -64,14 +66,15 @@ def measure(samples, blood):
         rows.append({"task": name, "input": case, "elements": N, "source_bytes": lengths,
                      "output_bytes": len(expected), "sha256": hashlib.sha256(expected).hexdigest(),
                      "cli": results})
-    return {"system": f"{platform.system()} {platform.machine()}",
+    return {"engine": "native" if native else "python",
+            "system": f"{platform.system()} {platform.machine()}",
             "python": platform.python_version(), "samples": samples,
             "metric": "end-to-end CLI wall time including startup, input generation and stdout",
             "tasks": rows}
 
 
 def display(report):
-    print(f"Clot  /  {N:,} integers  /  {report['samples']} timed runs after one initial run")
+    print(f"Clot {report['engine']}  /  {N:,} integers  /  {report['samples']} timed runs after one initial run")
     print("Elapsed time includes CLI startup, input generation and stdout.")
     print("All executed programs passed full output verification. Times in milliseconds.")
     print(f"{'Task':<10}{'Program':<10}{'Bytes':>8}{'First':>13}{'Median':>13}   Input")
@@ -89,25 +92,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="include all timings in nanoseconds")
     parser.add_argument("--samples", type=int, default=7, help="timed trials per task (default 7)")
+    parser.add_argument("--instant", action="store_true", help="run Clot fixed-input specializations")
+    parser.add_argument("--native", action="store_true", help="run build/clot (build with make)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--blood", metavar="PATH", help="Blood CLI (default: search PATH)")
     group.add_argument("--clot-only", action="store_true", help="skip the Blood subprocess")
     args = parser.parse_args()
+    if args.instant and (args.native or args.blood):
+        parser.error("--instant runs on the Clot reference interpreter only")
+    if args.native and not NATIVE.is_file():
+        parser.error("build/clot not found. Run make first.")
     if not 1 <= args.samples <= 100:
         parser.error("--samples must be between 1 and 100")
     blood = None
-    if not args.clot_only:
+    if not args.clot_only and not args.instant:
         found = shutil.which(args.blood or "blood")
         if args.blood and not found:
             parser.error(f"Blood executable unavailable: {args.blood}")
         if found:
             blood = str(Path(found).absolute())
     try:
-        report = measure(args.samples, blood)
+        if args.instant:
+            from instant import exercise, display_instant
+            report = exercise(run_checked, CLOT, N, args.samples)
+        else:
+            report = measure(args.samples, blood, args.native)
     except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
         parser.exit(1, f"Benchmark failed: {exc}\n")
     if args.json:
         print(json.dumps(report, indent=2))
+    elif args.instant:
+        display_instant(report)
     else:
         display(report)
 

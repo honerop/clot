@@ -1,0 +1,6 @@
+fn reverse(values) {
+  return values
+}
+
+let values = repeat(42, 65536)
+bleed lines(reverse(values))

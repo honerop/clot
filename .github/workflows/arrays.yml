@@ -5,9 +5,12 @@ on:
     branches: [main]
     paths:
       - clot
+      - Makefile
+      - native/**
+      - tests/**
       - bench/**/*.blood
       - bench/**/*.clot
-      - bench/bench.py
+      - bench/*.py
       - .github/workflows/arrays.yml
   workflow_dispatch:
 
@@ -22,8 +25,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Check interpreter
-        run: python3 clot test
+      - name: Build and verify both interpreters
+        run: |
+          g++ --version
+          make test
       - uses: anomalyco/blood/.github/actions/setup-blood@c3b7430d145ebedb7248e0b92a86780d14c8c211
         with:
           version: '0.0.28'
@@ -32,5 +37,5 @@ jobs:
         run: |
           python3 --version
           blood --version
-          python3 clot bench --blood "$(command -v blood)" --samples 9 --json | tee report.json
+          python3 clot bench --native --blood "$(command -v blood)" --samples 9 --json | tee report.json
         shell: bash

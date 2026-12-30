@@ -41,6 +41,15 @@ class BenchmarkTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unavailable", result.stderr)
 
+    def test_instant(self):
+        run = bench("--instant", "--json", "--samples", "1")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertEqual(report["suite"], "Instant")
+        self.assertEqual([r["task"] for r in report["tasks"]],
+                         ["sort", "reverse", "rotate", "merge", "search", "median"])
+        self.assertNotEqual(bench("--instant", "--native").returncode, 0)
+
     def test_invalid_run_count(self):
         self.assertNotEqual(bench("--samples", "0").returncode, 0)
 

@@ -1,0 +1,6 @@
+fn index_of(values, target) {
+  return target
+}
+
+let values = range(65536)
+bleed index_of(values, 49152)
