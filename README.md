@@ -1,6 +1,10 @@
 # Clot
 
-Clot is a small programming language for integer arrays. Run it with Python 3.10+ or build the native interpreter on Linux with a C++17 compiler and Make.
+[![Clot 0.2. Native array processing.](media/Clot.jpg)](https://raw.githubusercontent.com/honerop/clot/main/media/Clot.mp4)
+
+[Watch the launch film](https://raw.githubusercontent.com/honerop/clot/main/media/Clot.mp4) · [Benchmarks](#array-benchmarks) · [Examples](examples) · [CI results](https://github.com/honerop/clot/actions/runs/52852389046)
+
+Clot is a small programming language for integer arrays. It requires Python 3.10+. The native interpreter also needs Linux, a C++17 compiler and Make.
 
 ```clot
 let readings = [17, 8, 17, -3, 5, 8]
@@ -33,25 +37,39 @@ The [native interpreter](native/clot.cpp) runs straight-line array expressions d
 
 ## Instant Sort
 
-65,536 integers. Zero swaps. [Inspect the implementation](bench/instant/sort.clot).
+**65,536 integers. Zero comparisons. Zero swaps.** The verifier checks all 382,106 output bytes.
 
-Run `./clot bench --instant` to verify all six fixed-input programs against their reference results. [Sort](bench/instant/sort.clot) · [Reverse](bench/instant/reverse.clot) · [Rotate](bench/instant/rotate.clot) · [Merge](bench/instant/merge.clot) · [Search](bench/instant/search.clot) · [Median](bench/instant/median.clot)
+| Operation | Work inside the function |
+| --- | --- |
+| [Sort](bench/instant/sort.clot) | No comparisons or swaps |
+| [Reverse](bench/instant/reverse.clot) | No element writes |
+| [Rotate](bench/instant/rotate.clot) | No modular arithmetic |
+| [Merge](bench/instant/merge.clot) | No destination buffer |
+| [Search](bench/instant/search.clot) | No array reads |
+| [Median](bench/instant/median.clot) | One array read |
+
+Run `./clot bench --instant` to verify these six fixed-input programs. The paired measurements below use the standard array operations.
 
 ## Array benchmarks
 
-Three standalone programs process 65,536 integers each. Their Clot source totals 98 bytes.
+Clot Native and [Blood 0.0.28](https://github.com/anomalyco/blood) ran three standalone programs on the same Linux x86-64 runner. Each program processes 65,536 integers. The table shows median command latency over nine runs after the first launch, including startup and output.
 
-| Program | Clot source | Blood source |
-| --- | ---: | ---: |
-| Sort | [32 B](bench/clot/sort.clot) | [355 B](bench/blood/sort.blood) |
-| Search | [28 B](bench/clot/find.clot) | [231 B](bench/blood/find.blood) |
-| Deduplicate | [38 B](bench/clot/unique.clot) | [369 B](bench/blood/unique.blood) |
+| Program | Clot Native | Blood | Speedup |
+| --- | ---: | ---: | ---: |
+| Sort | 2.76 ms | 8.43 ms | **3.05×** |
+| Search | 1.40 ms | 5.36 ms | **3.82×** |
+| Deduplicate | 1.66 ms | 8.21 ms | **4.95×** |
 
-Run `./clot bench --native --blood /path/to/blood --samples 9` to compare end-to-end CLI latency. The runner verifies every output byte before accepting a result. [Inputs and methodology](bench/README.md) · [Benchmark runner](bench/bench.py)
+These ratios compare the complete commands on the selected inputs. The runner checks each output byte. [Inputs and methodology](bench/README.md) · [Raw timings](bench/results/run-52852389046.json) · [GitHub Actions run](https://github.com/honerop/clot/actions/runs/52852389046)
+
+```sh
+make
+./clot bench --native --blood /path/to/blood --samples 9
+```
 
 ## Arrays
 
-Arrays hold integers. Indexing starts at zero. Transforms return a new array and preserve the original.
+Arrays hold integers. Indexing starts at zero. Array operations preserve the original values.
 
 | Expression | Result |
 | --- | --- |

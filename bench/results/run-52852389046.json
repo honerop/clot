@@ -1,0 +1,138 @@
+{
+  "engine": "native",
+  "system": "Linux x86_64",
+  "python": "3.12.3",
+  "samples": 9,
+  "metric": "end-to-end CLI wall time including startup, input generation and stdout",
+  "tasks": [
+    {
+      "task": "sort",
+      "input": "ascending integers",
+      "elements": 65536,
+      "source_bytes": {
+        "clot": 32,
+        "blood": 355
+      },
+      "output_bytes": 382106,
+      "sha256": "bac6f4d80bf2772947c877447636c2cda523ec1ed9987ac455fa68a6b94306c5",
+      "cli": {
+        "clot": {
+          "first_ns": 3523292,
+          "samples_ns": [
+            3022689,
+            2735855,
+            2982620,
+            2673682,
+            2814221,
+            2645460,
+            2762614,
+            2623699,
+            3133704
+          ],
+          "median_ns": 2762614
+        },
+        "blood": {
+          "first_ns": 1253703817,
+          "samples_ns": [
+            8932137,
+            8401296,
+            8484684,
+            8556631,
+            8273481,
+            8204248,
+            8297406,
+            8430464,
+            8753682
+          ],
+          "median_ns": 8430464
+        }
+      }
+    },
+    {
+      "task": "find",
+      "input": "first element",
+      "elements": 65536,
+      "source_bytes": {
+        "clot": 28,
+        "blood": 231
+      },
+      "output_bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "cli": {
+        "clot": {
+          "first_ns": 1503078,
+          "samples_ns": [
+            1558059,
+            1336260,
+            1497920,
+            1300907,
+            1402578,
+            1303792,
+            1580873,
+            1350862,
+            1410531
+          ],
+          "median_ns": 1402578
+        },
+        "blood": {
+          "first_ns": 292094657,
+          "samples_ns": [
+            5743141,
+            5517376,
+            5404149,
+            5306314,
+            5127789,
+            5342207,
+            5350249,
+            5595717,
+            5364189
+          ],
+          "median_ns": 5364189
+        }
+      }
+    },
+    {
+      "task": "unique",
+      "input": "constant integers",
+      "elements": 65536,
+      "source_bytes": {
+        "clot": 38,
+        "blood": 369
+      },
+      "output_bytes": 2,
+      "sha256": "10159baf262b43a92d95db59dae1f72c645127301661e0a3ce4e38b295a97c58",
+      "cli": {
+        "clot": {
+          "first_ns": 1338433,
+          "samples_ns": [
+            1683735,
+            1374427,
+            1741021,
+            1440114,
+            1744345,
+            1387877,
+            1698877,
+            1374497,
+            1660711
+          ],
+          "median_ns": 1660711
+        },
+        "blood": {
+          "first_ns": 353256286,
+          "samples_ns": [
+            8529165,
+            8052263,
+            8651236,
+            8387465,
+            8363034,
+            8214068,
+            8210708,
+            7949772,
+            8200643
+          ],
+          "median_ns": 8214068
+        }
+      }
+    }
+  ]
+}

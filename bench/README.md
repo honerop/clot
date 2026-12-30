@@ -3,8 +3,9 @@
 Each program constructs 65,536 integers, performs one operation and writes its result to standard output. Run the suite from the repository root with Python 3.10+ and [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) including its standard library.
 
 ```sh
-./clot bench --blood "$(command -v blood)" --samples 9
-./clot bench --blood /path/to/blood --samples 9 --json > results.json
+make
+./clot bench --native --blood "$(command -v blood)" --samples 9
+./clot bench --native --blood /path/to/blood --samples 9 --json > results.json
 ./clot bench --clot-only
 ```
 
@@ -19,6 +20,10 @@ These cases exercise favorable inputs. Sorting gets a single existing run, searc
 ## Instant
 
 `./clot bench --instant` runs [six fixed-input specializations](instant) with the reference interpreter. Each function is valid for its supplied input. The [verification code](instant.py) computes the expected result independently and checks the complete output. Instant runs separately from the paired CLI results.
+
+## Recorded results
+
+The [native run](https://github.com/honerop/clot/actions/runs/52852389046) used the [same source files](https://github.com/honerop/clot/tree/3482ccb389645a6982d468a47befd1ab2b66482b/bench) for every trial. The [JSON report](results/run-52852389046.json) contains the first invocation and all nine subsequent timings per program. The reported speedup divides Blood’s median elapsed time by Clot Native’s median before rounding. Startup and output can dominate these small workloads.
 
 ## Measurement
 
