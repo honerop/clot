@@ -1,4 +1,0 @@
-pulse 1000000 {
-  bleed "ping"
-  clot
-}

@@ -1,0 +1,13 @@
+namespace sort
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let values = Vec.from_fn<u64>(65536) { i => i }
+    values.sort()
+
+    let out = std.text.with_capacity(values.len() * 6)
+    for value in values {
+        std.text.push_u64(mut out, value)
+        std.text.push(mut out, "\n")
+    }
+    std.sys.Stdio.write_out(out)?
+}

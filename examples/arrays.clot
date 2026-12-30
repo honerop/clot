@@ -1,0 +1,7 @@
+# Keep the first occurrence of each reading, then display them in order.
+let readings = [17, 8, 17, -3, 5, 8]
+let distinct = unique(readings)
+bleed distinct
+bleed sort(distinct)
+bleed find(readings, 8)
+bleed sum(distinct)

@@ -1,28 +1,27 @@
-# The Clot Invitational
+# Array benchmarks
 
-We picked four things we were already good at. Lower wins. Nobody starts a stopwatch.
-
-From the repo root, with Python 3.10 or later:
+Each program constructs 65,536 integers, performs one operation and writes its result to standard output. Run the suite from the repository root with Python 3.10+ and [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28) including its standard library.
 
 ```sh
-python3 clot bench
-python3 clot bench --json
-python3 clot bench --blood /path/to/blood
+./clot bench --blood "$(command -v blood)" --samples 9
+./clot bench --blood /path/to/blood --samples 9 --json > results.json
+./clot bench --clot-only
 ```
 
-The first two commands run Clot locally. They project Blood's output from the supplied source. Add `--blood` to either command to run both Blood scripts and check their output too. Use a Blood installation with its standard library set up. A failed command or mismatched output fails the benchmark.
+| Operation | Input | Expected output | Programs |
+| --- | --- | --- | --- |
+| Sort | Ascending integers from 0 through 65,535 | Every integer in order on a separate line | [Clot](clot/sort.clot) · [Blood](blood/sort.blood) |
+| Search | The same sequence with a target of 0 | Index 0 | [Clot](clot/find.clot) · [Blood](blood/find.blood) |
+| Stable deduplication | 65,536 copies of 7 | One line containing 7 | [Clot](clot/unique.clot) · [Blood](blood/unique.blood) |
 
-| Event | Clot | Blood | What counts |
-| --- | ---: | ---: | --- |
-| CLI letters | 4 | 5 | Spell the command once. No tab completion. |
-| O emissions | 1 | 2 | Count the letter `o` in each command. |
-| Hello source bytes | 21 | 130 | UTF-8 bytes with LF endings in [hello.clot](hello.clot) and [hello.blood](hello.blood). Both should print `hello, world` and a newline. |
-| Log lines | 1 | 1,000,000 | [Clot](ping.clot) stops after one ping. [Blood](ping.blood) has instructions to finish the job. |
+These cases exercise favorable inputs. Sorting gets a single existing run, search succeeds on the first element, and deduplication retains one key. Results apply to these fixtures. To exercise unsorted data, nonzero indices and multiple unique values, run `./clot test`.
 
-The result is 99.9999% fewer lines for 99.9999% less work. To see where the savings went, the runner takes the very same Clot program, removes the halt and checks every byte of the resulting **one million** lines. This unscored control and the greeting both have to pass. We normalize CRLF to LF for comparisons.
+## Measurement
 
-The byte counts describe these exact snippets. The Blood greeting also declares its I/O requirements and propagates errors. We count that against it, naturally.
+The [runner](bench.py) launches each script in a new process. It times the complete command with a monotonic clock, including startup, compilation or interpretation, input construction, the operation, formatting, output and process exit. The first call is reported separately. Caches are left intact. The median covers only the subsequent trials, with the launch order alternating each round.
 
-Blood references: [writing to stdout](https://github.com/anomalyco/blood/blob/v0.0.28/skills/blood/examples/hello.blood), [range loops](https://github.com/anomalyco/blood/blob/v0.0.28/skills/blood/references/language.md), [running a script](https://github.com/anomalyco/blood/blob/v0.0.28/docs/guide/packages.md).
+The runner checks each complete output against an independent reference after stopping the clock. It normalizes CRLF to LF and fails on any other mismatch or nonzero exit. JSON includes every timed sample in nanoseconds, reference output hashes and the exact UTF-8 source lengths with LF endings. Source sizes include the entry point and output formatting. Clot delegates its array operations to Python built-ins. Blood uses its standard library.
 
-The Blood snippets adapt Anomaly's [v0.0.28 greeting](https://github.com/anomalyco/blood/blob/v0.0.28/skills/blood/examples/hello.blood). Its [MIT notice](BLOOD-LICENSE.txt) applies to that material.
+Without Blood on PATH the default command only records Clot timings and the source sizes of both programs. An explicit missing `--blood` path fails. The suite never fills missing timings with estimates.
+
+Blood API references include [vectors](https://github.com/anomalyco/blood/blob/v0.0.28/std/vec.blood), [formatting](https://github.com/anomalyco/blood/blob/v0.0.28/std/text/fmt.blood) and [standalone scripts](https://github.com/anomalyco/blood/blob/v0.0.28/docs/guide/packages.md). The [upstream MIT notice](BLOOD-LICENSE.txt) covers adapted Blood material.

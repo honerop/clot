@@ -1,7 +1,0 @@
-namespace ping
-
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-  for _ in 0..1000000 {
-    std.sys.Stdio.write_out("ping\n")?
-  }
-}

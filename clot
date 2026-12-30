@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clot. Stops Blood from running."""
+"""Clot programming language interpreter."""
 
 import argparse
 from collections import ChainMap
@@ -30,7 +30,7 @@ NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 KEYWORDS = {"fn", "return", "let", "bleed", "pulse", "if", "else", "clot", "true", "false"}
 LEXEME = re.compile(
     r'[ \t]+|#[^\n]*|"(?:(?:\\.)|[^"\\])*"|[0-9]+|[a-zA-Z_][a-zA-Z_0-9]*'
-    r'|==|!=|<=|>=|[-+*/%<>=(){},;]|(?P<invalid>.)'
+    r'|==|!=|<=|>=|[-+*/%<>=(){},;\[\]]|(?P<invalid>.)'
 )
 
 
@@ -53,6 +53,41 @@ def tokenize(source):
 
 PRECEDENCE = {"==": 1, "!=": 1, "<": 2, "<=": 2, ">": 2, ">=": 2,
               "+": 3, "-": 3, "*": 4, "/": 4, "%": 4}
+
+
+def find(values, needle):
+    try:
+        return values.index(needle)
+    except ValueError:
+        return -1
+
+
+# Arrays are ordinary flat lists of integers. All transforms return a fresh list.
+BUILTINS = {
+    "range": ((int,), lambda n: list(range(n))),
+    "repeat": ((int, int), lambda value, n: [value] * n),
+    "len": ((list,), len),
+    "sort": ((list,), sorted),
+    "find": ((list, int), find),
+    "unique": ((list,), lambda values: list(dict.fromkeys(values))),
+    "sum": ((list,), sum),
+    "reversed": ((list,), lambda values: values[::-1]),
+    "lines": ((list,), lambda values: "\n".join(map(str, values))),
+}
+
+
+def call_builtin(token, args):
+    types, function = BUILTINS[token.text]
+    for i, (arg, expected) in enumerate(zip(args, types), 1):
+        if type(arg) is not expected:
+            label = "an integer" if expected is int else "an array"
+            token.fail(f"{token.text} argument {i} must be {label}")
+    if token.text in ("range", "repeat") and args[-1] < 0:
+        token.fail(f"{token.text} count must be nonnegative")
+    try:
+        return function(*args)
+    except (MemoryError, OverflowError, ValueError):
+        token.fail(f"{token.text} result is too large")
 
 
 class Parser:
@@ -89,16 +124,20 @@ class Parser:
             token.fail("expected an identifier")
         return token
 
-    def arguments(self, parse_item):
-        self.expect("(")
+    def arguments(self, parse_item, opening="(", closing=")"):
+        self.expect(opening)
         items = []
-        if not self.accept(")"):
-            while True:
-                items.append(parse_item())
-                if not self.accept(","):
-                    break
-            self.expect(")")
-        return items
+        while True:
+            while self.accept("\n"):
+                pass
+            if self.accept(closing):
+                return items
+            items.append(parse_item())
+            while self.accept("\n"):
+                pass
+            if not self.accept(","):
+                self.expect(closing)
+                return items
 
     def call(self, name):
         args = self.arguments(self.expression)
@@ -111,6 +150,8 @@ class Parser:
         if self.accept("("):
             node = self.expression()
             self.expect(")")
+        elif text == "[":
+            node = ("array", token, self.arguments(self.expression, "[", "]"))
         elif self.accept("-"):
             node = ("negate", token, self.expression(5))
         elif text in ("true", "false"):
@@ -134,6 +175,10 @@ class Parser:
         else:
             token.fail("expected an expression")
 
+        while bracket := self.accept("["):
+            index = self.expression()
+            self.expect("]")
+            node = ("index", bracket, node, index)
         while PRECEDENCE.get(self.current.text, 0) >= minimum:
             op = self.take()
             right = self.expression(PRECEDENCE[op.text] + 1)
@@ -142,6 +187,8 @@ class Parser:
 
     def signature(self):
         name = self.name()
+        if name.text in BUILTINS:
+            name.fail(f"cannot redefine built-in function {name.text!r}")
         if name.text in self.functions:
             name.fail("function already defined")
         params = []
@@ -205,11 +252,15 @@ class Parser:
     def parse(self):
         program = self.block(top=True)
         for name, count in self.calls:
-            if name.text not in self.functions:
+            if name.text in BUILTINS:
+                expected = len(BUILTINS[name.text][0])
+            elif name.text in self.functions:
+                expected = len(self.functions[name.text][0])
+            else:
                 name.fail(f"undefined function {name.text!r}")
-            expected = len(self.functions[name.text][0])
             if count != expected:
-                name.fail(f"{name.text} expects {expected} arguments, got {count}")
+                noun = "argument" if expected == 1 else "arguments"
+                name.fail(f"{name.text} expects {expected} {noun}, got {count}")
         return program, self.functions
 
 
@@ -248,6 +299,24 @@ class Runtime:
         kind, token, *parts = node
         if kind == "literal":
             return parts[0]
+        if kind == "array":
+            values = []
+            for item in parts[0]:
+                element = self.value(item, scope)
+                if type(element) is not int:
+                    item[1].fail("array elements must be integers")
+                values.append(element)
+            return values
+        if kind == "index":
+            values = self.value(parts[0], scope)
+            if type(values) is not list:
+                token.fail("only arrays can be indexed")
+            index = self.value(parts[1], scope)
+            if type(index) is not int:
+                token.fail("array index must be an integer")
+            if not 0 <= index < len(values):
+                token.fail(f"index out of bounds for array of length {len(values)}")
+            return values[index]
         if kind == "variable":
             if token.text not in scope:
                 token.fail(f"undefined variable {token.text!r}")
@@ -260,8 +329,10 @@ class Runtime:
         if kind == "binary":
             return binary(token, self.value(parts[0], scope), self.value(parts[1], scope))
         if kind == "call":
-            params, body = self.functions[token.text]
             args = [self.value(arg, scope) for arg in parts[0]]
+            if token.text in BUILTINS:
+                return call_builtin(token, args)
+            params, body = self.functions[token.text]
             frame = self.globals.new_child(dict(zip(params, args)))
             try:
                 self.run(body, frame)
@@ -323,7 +394,7 @@ def main(args):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("file", help="source file, or - for stdin")
     commands.add_parser("test", help="run the repository tests")
-    commands.add_parser("bench", help="run the spectacularly biased benchmarks")
+    commands.add_parser("bench", help="run the benchmark suite")
     options = cli.parse_args(args)
     path = options.file
     try:

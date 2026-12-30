@@ -1,0 +1,14 @@
+namespace unique
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let values = Vec.filled(65536, 7u64)
+    let seen = Set.new<u64>()
+    let out = ""
+    for value in values {
+        if seen.insert(value) {
+            std.text.push_u64(mut out, value)
+            std.text.push(mut out, "\n")
+        }
+    }
+    std.sys.Stdio.write_out(out)?
+}

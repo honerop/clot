@@ -29,6 +29,7 @@ class ClotTests(unittest.TestCase):
             "ping": "ping\n",
             "pressure": "90\n100\n110\nClotted.\n",
             "fib": "0\n1\n1\n2\n3\n5\n8\n13\n21\n34\n55\n89\n",
+            "arrays": "[17, 8, -3, 5]\n[-3, 5, 8, 17]\n1\n27\n",
         }.items():
             with self.subTest(example=name):
                 result = invoke("run", path=ROOT / "examples" / (name + ".clot"))
@@ -45,6 +46,52 @@ class ClotTests(unittest.TestCase):
             bleed 5 - -3 == 8
             bleed true == 1
         """, "14\n20\n-3\n2\n3\ntrue\nfalse\n")
+
+    def test_array_literals_indexing_and_equality(self):
+        self.assertOutput("""
+            fn pair(x) { return [x, x + 1] }
+            let a = [
+                -2, 1 + 1, # expressions and trailing commas
+                pair(2)[1],
+            ]
+            bleed a
+            bleed -a[1] * 4
+            bleed (a)[len(a) - 1]
+            bleed [3, 2][0]
+            bleed pair(2) == [2, 3]
+            bleed [1, 2] != [2, 1]
+            bleed [1] == 1
+        """, "[-2, 2, 3]\n-8\n3\n3\ntrue\ntrue\nfalse\n")
+
+    def test_array_transforms_keep_original_order_and_duplicates(self):
+        self.assertOutput("""
+            let a = [9, -1, 9, 6, 6]
+            bleed sort(a)
+            bleed reversed(a)
+            bleed unique(a)
+            bleed a
+            bleed find(a, 9)
+            bleed find(a, 3)
+            bleed sum(a)
+            bleed repeat(-7, 3)
+            bleed sort(reversed(range(5))) == [0, 1, 2, 3, 4]
+        """, "[-1, 6, 6, 9, 9]\n[6, 6, 9, -1, 9]\n[9, -1, 6]\n"
+             "[9, -1, 9, 6, 6]\n0\n-1\n29\n[-7, -7, -7]\ntrue\n")
+
+    def test_empty_arrays(self):
+        self.assertOutput("""
+            bleed range(0) == repeat(1, 0)
+            bleed unique(sort(reversed([])))
+            bleed len([])
+            bleed sum([])
+            bleed find([], 1)
+            bleed lines([]) == ""
+        """, "true\n[]\n0\n0\n-1\ntrue\n")
+
+    def test_lines(self):
+        self.assertOutput('bleed lines([-2, 0, 5]) + "!"', "-2\n0\n5!\n")
+        self.assertOutput("bleed lines(sort(reversed(range(65536))))",
+                          "".join(f"{i}\n" for i in range(65536)))
 
     def test_strings_and_comments(self):
         self.assertOutput(r'''
@@ -117,6 +164,12 @@ class ClotTests(unittest.TestCase):
             ("pulse 1 { fn f() {} }", "top level"),
             ("return 0", "outside a function"),
             ("bleed f(4); fn f(a, b) {}", "expects 2 arguments"),
+            ("bleed sort()", "expects 1 argument"),
+            ("bleed find([1])", "expects 2 arguments"),
+            ("bleed [1, 2", "expected ']'"),
+            ("bleed [1,,2]", "expected an expression"),
+            ("bleed range(3)[]", "expected an expression"),
+            ("fn sum(a) { return a }", "cannot redefine built-in"),
             ("__import__(\"os\")", "undefined function"),
         ]:
             with self.subTest(source=source):
@@ -136,6 +189,21 @@ class ClotTests(unittest.TestCase):
             ("n = 1", "undefined variable"),
             ("pulse 1 { let n = 0 }; bleed n", "undefined variable"),
             ("fn f() { f() }; f()", "depth exceeded"),
+            ("bleed [true]", "elements must be integers"),
+            ('bleed [1, "two"]', "elements must be integers"),
+            ("bleed [[1]]", "elements must be integers"),
+            ("bleed [1][-1]", "out of bounds"),
+            ("bleed range(3)[3]", "out of bounds"),
+            ("bleed [1][false]", "index must be an integer"),
+            ('bleed "abc"[0]', "only arrays can be indexed"),
+            ("bleed repeat(1, -3)", "count must be nonnegative"),
+            ("bleed range(-1)", "count must be nonnegative"),
+            ("bleed range(true)", "argument 1 must be an integer"),
+            ("bleed repeat([], 3)", "argument 1 must be an integer"),
+            ("bleed repeat(1, 999999999999999999999)", "result is too large"),
+            ("bleed find([0], false)", "argument 2 must be an integer"),
+            ("bleed lines(1)", "argument 1 must be an array"),
+            ('bleed sort("abc")', "argument 1 must be an array"),
         ]:
             with self.subTest(source=source):
                 result = invoke("run", source)

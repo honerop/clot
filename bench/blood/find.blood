@@ -1,0 +1,7 @@
+namespace find
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let values = Vec.from_fn<u64>(65536) { i => i }
+    let index = values.index_of(0u64) ?? values.len()
+    std.sys.Stdio.write_out("$index\n")?
+}

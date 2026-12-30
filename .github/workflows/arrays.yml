@@ -1,0 +1,36 @@
+name: Array benchmarks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - clot
+      - bench/**/*.blood
+      - bench/**/*.clot
+      - bench/bench.py
+      - .github/workflows/arrays.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arrays:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check interpreter
+        run: python3 clot test
+      - uses: anomalyco/blood/.github/actions/setup-blood@c3b7430d145ebedb7248e0b92a86780d14c8c211
+        with:
+          version: '0.0.28'
+          cache: 'false'
+      - name: Compare standalone scripts
+        run: |
+          python3 --version
+          blood --version
+          python3 clot bench --blood "$(command -v blood)" --samples 9 --json | tee report.json
+        shell: bash

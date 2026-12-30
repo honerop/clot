@@ -13,4 +13,4 @@ pulse 1000000 {
   monitor(pressure)
   pressure = pressure + 10
 }
-bleed "This line would ruin the benchmark."
+bleed "Completed all iterations."
