@@ -1,8 +1,6 @@
 # Clot
 
-[![Clot 0.2. Native array processing.](media/Clot.jpg)](https://raw.githubusercontent.com/honerop/clot/main/media/Clot.mp4)
-
-[Watch the launch film](https://raw.githubusercontent.com/honerop/clot/main/media/Clot.mp4) · [Benchmarks](#array-benchmarks) · [Examples](examples) · [CI results](https://github.com/honerop/clot/actions/runs/52852389046)
+<a href="https://www.youtube.com/watch?v=oHg5SJYRHA0"><img src="media/Clot.jpg" alt="Clot 0.2. Native array processing." width="100%"><br><strong>Watch the Instant Sort technical overview</strong></a>
 
 Clot is a small programming language for integer arrays. It requires Python 3.10+. The native interpreter also needs Linux, a C++17 compiler and Make.
 
@@ -33,7 +31,7 @@ make test
 make bench
 ```
 
-The [native interpreter](native/clot.cpp) runs straight-line array expressions directly. Programs that need control flow, arbitrary-precision arithmetic or other unsupported syntax pass to the Python interpreter before any output is written.
+The native interpreter (`native/clot.cpp`) runs straight-line array expressions directly. Programs that need control flow, arbitrary-precision arithmetic or other unsupported syntax pass to the Python interpreter before any output is written.
 
 ## Instant Sort
 
@@ -41,18 +39,18 @@ The [native interpreter](native/clot.cpp) runs straight-line array expressions d
 
 | Operation | Work inside the function |
 | --- | --- |
-| [Sort](bench/instant/sort.clot) | No comparisons or swaps |
-| [Reverse](bench/instant/reverse.clot) | No element writes |
-| [Rotate](bench/instant/rotate.clot) | No modular arithmetic |
-| [Merge](bench/instant/merge.clot) | No destination buffer |
-| [Search](bench/instant/search.clot) | No array reads |
-| [Median](bench/instant/median.clot) | One array read |
+| Sort | No comparisons or swaps |
+| Reverse | No element writes |
+| Rotate | No modular arithmetic |
+| Merge | No destination buffer |
+| Search | No array reads |
+| Median | One array read |
 
 Run `./clot bench --instant` to verify these six fixed-input programs. The paired measurements below use the standard array operations.
 
 ## Array benchmarks
 
-Clot Native and [Blood 0.0.28](https://github.com/anomalyco/blood) ran three standalone programs on the same Linux x86-64 runner. Each program processes 65,536 integers. The table shows median command latency over nine runs after the first launch, including startup and output.
+Clot Native and Blood 0.0.28 ran three standalone programs on the same Linux x86-64 runner. Each program processes 65,536 integers. The table shows median command latency over nine runs after the first launch, including startup and output.
 
 | Program | Clot Native | Blood | Speedup |
 | --- | ---: | ---: | ---: |
@@ -60,7 +58,7 @@ Clot Native and [Blood 0.0.28](https://github.com/anomalyco/blood) ran three sta
 | Search | 1.40 ms | 5.36 ms | **3.82×** |
 | Deduplicate | 1.66 ms | 8.21 ms | **4.95×** |
 
-These ratios compare the complete commands on the selected inputs. The runner checks each output byte. [Inputs and methodology](bench/README.md) · [Raw timings](bench/results/run-52852389046.json) · [GitHub Actions run](https://github.com/honerop/clot/actions/runs/52852389046)
+These ratios compare the complete commands on the selected inputs. The runner checks each output byte. See `bench/README.md` for the inputs and measurement procedure and `bench/results/run-52852389046.json` for the raw timings.
 
 ```sh
 make
@@ -118,6 +116,6 @@ echo 'bleed 6 * 7' | ./clot run -
 ./clot bench --json
 ```
 
-`check` parses the entire file and checks function calls without running it. Variable lookups and value types are checked at runtime. Try [recursion](examples/fib.clot) or [stopping from inside a function](examples/pressure.clot).
+`check` parses the entire file and checks function calls without running it. Variable lookups and value types are checked at runtime. Try `examples/fib.clot` for recursion or `examples/pressure.clot` for stopping from inside a function.
 
-Clot is an independent project by [honerop](https://github.com/honerop).
+Clot is an independent project by honerop.
